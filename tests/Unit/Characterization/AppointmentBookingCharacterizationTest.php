@@ -6,9 +6,7 @@ namespace Tests\Unit\Characterization;
 
 use App\Application\Common\EnterpriseServiceMeshMediator;
 use App\Application\DTO\CreateAppointmentDTO;
-use App\Application\DTO\RescheduleAppointmentDTO;
 use App\Application\Service\AppointmentService;
-use App\Application\Service\IcalCalendarService;
 use App\Domain\Exception\AppointmentConflictException;
 use App\Domain\Exception\SlotUnavailableException;
 use App\Domain\Model\Appointment;
@@ -222,158 +220,6 @@ class AppointmentBookingCharacterizationTest extends TestCase
         );
     }
 
-    public function testBookingRejectsAnIcalBusySlotWithoutSaving(): void
-    {
-        $practitioner = $this->practitionerWithCalendarUrl();
-        $this->expectPractitionerAndPatientLookups($practitioner);
-        $this->availabilityRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn([$this->availability]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->willReturn([]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findOverlappingForPractitioner')
-            ->with(self::PRACTITIONER_ID, self::identicalTo($this->slot))
-            ->willReturn([]);
-        $this->appointmentRepository->expects(self::never())->method('save');
-
-        $calendar = file_get_contents(__DIR__ . '/fixtures/doctor-calendar.ics');
-        self::assertIsString($calendar);
-        $calendarService = new IcalCalendarService(static fn(string $url): string => $calendar);
-        $service = $this->createAppointmentService($calendarService);
-
-        $this->expectException(AppointmentConflictException::class);
-        $this->expectExceptionMessage('calendrier');
-
-        $service->bookAppointment(
-            new CreateAppointmentDTO(self::PRACTITIONER_ID, self::PATIENT_ID, $this->slot),
-            $this->now
-        );
-    }
-
-    public function testBookingContinuesWhenTheIcalFeedCannotBeFetched(): void
-    {
-        $practitioner = $this->practitionerWithCalendarUrl();
-        $this->expectPractitionerAndPatientLookups($practitioner);
-        $this->availabilityRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn([$this->availability]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->willReturn([]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findOverlappingForPatient')
-            ->with(self::PATIENT_ID, self::identicalTo($this->slot))
-            ->willReturn([]);
-        $this->appointmentRepository->expects(self::once())->method('save');
-
-        $calendarService = new IcalCalendarService(static function (): string {
-            throw new \RuntimeException('Calendar is unavailable.');
-        });
-        $appointment = $this->createAppointmentService($calendarService)->bookAppointment(
-            new CreateAppointmentDTO(self::PRACTITIONER_ID, self::PATIENT_ID, $this->slot),
-            $this->now
-        );
-
-        self::assertSame(self::PRACTITIONER_ID, $appointment->getPractitionerId());
-        self::assertSame(self::PATIENT_ID, $appointment->getPatientId());
-    }
-
-    public function testReschedulingRejectsAnIcalBusySlotWithoutSaving(): void
-    {
-        $practitioner = $this->practitionerWithCalendarUrl();
-        $this->practitionerRepository->expects(self::once())
-            ->method('findById')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn($practitioner);
-        $this->availabilityRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn([$this->availability]);
-
-        $existingSlot = new TimeSlot(
-            new DateTimeImmutable('2029-12-30T10:00:00+00:00'),
-            new DateTimeImmutable('2029-12-30T10:30:00+00:00')
-        );
-        $existingAppointment = new Appointment(
-            'appointment-to-reschedule',
-            self::PRACTITIONER_ID,
-            self::PATIENT_ID,
-            $existingSlot,
-            AppointmentStatus::CONFIRMED
-        );
-        $this->appointmentRepository->expects(self::once())
-            ->method('findById')
-            ->with('appointment-to-reschedule')
-            ->willReturn($existingAppointment);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->willReturn([$existingAppointment]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findOverlappingForPractitioner')
-            ->with(
-                self::PRACTITIONER_ID,
-                self::identicalTo($this->slot),
-                'appointment-to-reschedule'
-            )
-            ->willReturn([]);
-        $this->appointmentRepository->expects(self::never())->method('save');
-
-        $calendar = file_get_contents(__DIR__ . '/fixtures/doctor-calendar.ics');
-        self::assertIsString($calendar);
-        $calendarService = new IcalCalendarService(static fn(string $url): string => $calendar);
-        $service = $this->createAppointmentService($calendarService);
-
-        $this->expectException(AppointmentConflictException::class);
-        $this->expectExceptionMessage('calendrier');
-
-        $service->rescheduleAppointment(
-            'appointment-to-reschedule',
-            new RescheduleAppointmentDTO($this->slot),
-            $this->now
-        );
-    }
-
-    public function testAvailableSlotsExcludeBusyIcalEvents(): void
-    {
-        $practitioner = $this->practitionerWithCalendarUrl();
-        $this->practitionerRepository->expects(self::once())
-            ->method('findById')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn($practitioner);
-        $this->availabilityRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->with(self::PRACTITIONER_ID)
-            ->willReturn([$this->availability]);
-        $this->appointmentRepository->expects(self::once())
-            ->method('findByPractitioner')
-            ->with(
-                self::PRACTITIONER_ID,
-                self::equalTo(new DateTimeImmutable('2030-01-07T00:00:00+00:00')),
-                self::equalTo(new DateTimeImmutable('2030-01-07T23:59:59+00:00'))
-            )
-            ->willReturn([]);
-
-        $calendar = file_get_contents(__DIR__ . '/fixtures/doctor-calendar.ics');
-        self::assertIsString($calendar);
-        $calendarService = new IcalCalendarService(static fn(string $url): string => $calendar);
-        $slotsByDate = $this->createAppointmentService($calendarService)->getAvailableSlots(
-            self::PRACTITIONER_ID,
-            new DateTimeImmutable('2030-01-07T00:00:00+00:00'),
-            new DateTimeImmutable('2030-01-07T00:00:00+00:00'),
-            new DateTimeImmutable('2030-01-07T09:00:00+00:00')
-        );
-        $startTimes = array_column($slotsByDate['2030-01-07'], 'start_time');
-
-        self::assertNotContains('2030-01-07T10:00:00+00:00', $startTimes);
-        self::assertNotContains('2030-01-07T10:30:00+00:00', $startTimes);
-        self::assertContains('2030-01-07T09:30:00+00:00', $startTimes);
-        self::assertContains('2030-01-07T11:00:00+00:00', $startTimes);
-    }
-
     private function expectPractitionerAndPatientLookups(?Practitioner $practitioner = null): void
     {
         $this->practitionerRepository->expects(self::once())
@@ -386,7 +232,7 @@ class AppointmentBookingCharacterizationTest extends TestCase
             ->willReturn($this->patient);
     }
 
-    private function createAppointmentService(?IcalCalendarService $icalCalendarService = null): AppointmentService
+    private function createAppointmentService(): AppointmentService
     {
         return new AppointmentService(
             $this->appointmentRepository,
@@ -394,26 +240,7 @@ class AppointmentBookingCharacterizationTest extends TestCase
             $this->patientRepository,
             $this->availabilityRepository,
             new SlotCalculatorService(),
-            $this->mediator,
-            $icalCalendarService
-        );
-    }
-
-    private function practitionerWithCalendarUrl(): Practitioner
-    {
-        return new Practitioner(
-            self::PRACTITIONER_ID,
-            'Sophie',
-            'Martin',
-            'sophie@example.test',
-            '0102030405',
-            Speciality::GENERAL_PRACTICE,
-            '1 rue de test',
-            'Paris',
-            '75001',
-            25.0,
-            30,
-            icalUrl: 'https://calendar.example.test/private.ics'
+            $this->mediator
         );
     }
 

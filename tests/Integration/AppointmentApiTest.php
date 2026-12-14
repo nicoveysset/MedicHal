@@ -11,7 +11,6 @@ use App\Domain\Model\Patient;
 use App\Domain\Model\Practitioner;
 use App\Domain\Model\Speciality;
 use App\Domain\Repository\AppointmentRepositoryInterface;
-use App\Domain\Repository\PatientRepositoryInterface;
 use App\Domain\Repository\PractitionerRepositoryInterface;
 use App\Infrastructure\Bootstrap;
 use App\Infrastructure\Container\Container;
@@ -27,6 +26,8 @@ class AppointmentApiTest extends TestCase
     private Router $router;
     private DateTimeImmutable $slotStart;
     private string $calendarFeed = '';
+    private bool $calendarUnavailable = false;
+    private ?string $requestedCalendarUrl = null;
 
     protected function setUp(): void
     {
@@ -36,7 +37,14 @@ class AppointmentApiTest extends TestCase
         $this->container = Bootstrap::createContainer(':memory:');
         $this->container->instance(
             IcalCalendarService::class,
-            new IcalCalendarService(fn(string $url): string => $this->calendarFeed)
+            new IcalCalendarService(function (string $url): string {
+                $this->requestedCalendarUrl = $url;
+                if ($this->calendarUnavailable) {
+                    throw new \RuntimeException('Calendar is unavailable.');
+                }
+
+                return $this->calendarFeed;
+            })
         );
         $this->router = $this->container->get(Router::class);
     }
@@ -61,9 +69,69 @@ class AppointmentApiTest extends TestCase
         ));
 
         self::assertSame(409, $response->getStatusCode());
+        self::assertSame('https://calendar.example.test/doctor.ics', $this->requestedCalendarUrl);
         self::assertCount(
             0,
             $this->container->get(AppointmentRepositoryInterface::class)->findByPractitioner($practitioner->getId())
+        );
+    }
+
+    public function testBookingRouteContinuesWhenCalendarCannotBeFetched(): void
+    {
+        $this->calendarUnavailable = true;
+        $practitioner = $this->createPractitioner('https://calendar.example.test/doctor.ics');
+        $patient = $this->createPatient();
+
+        $response = $this->router->dispatch(new Request(
+            'POST',
+            '/api/appointments',
+            [],
+            $this->bookingPayload($practitioner->getId(), $patient->getId())
+        ));
+
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame('https://calendar.example.test/doctor.ics', $this->requestedCalendarUrl);
+        $appointment = $response->getData()['data'];
+        self::assertInstanceOf(Appointment::class, $appointment);
+        self::assertSame($practitioner->getId(), $appointment->getPractitionerId());
+        self::assertSame($patient->getId(), $appointment->getPatientId());
+    }
+
+    public function testRescheduleRouteRejectsSlotOccupiedInPractitionerCalendar(): void
+    {
+        $this->calendarFeed = $this->calendarContainingRequestedSlot();
+        $practitioner = $this->createPractitioner('https://calendar.example.test/doctor.ics');
+        $patient = $this->createPatient();
+        $existingStart = $this->slotStart->modify('+1 hour');
+
+        $bookingResponse = $this->router->dispatch(new Request(
+            'POST',
+            '/api/appointments',
+            [],
+            $this->bookingPayload($practitioner->getId(), $patient->getId(), $existingStart)
+        ));
+        self::assertSame(201, $bookingResponse->getStatusCode());
+        $appointment = $bookingResponse->getData()['data'];
+        self::assertInstanceOf(Appointment::class, $appointment);
+
+        $response = $this->router->dispatch(new Request(
+            'PATCH',
+            '/api/appointments/' . $appointment->getId() . '/reschedule',
+            [],
+            [
+                'start_time' => $this->slotStart->format(DateTimeImmutable::ATOM),
+                'duration_minutes' => 30,
+            ]
+        ));
+
+        self::assertSame(409, $response->getStatusCode());
+        $persistedAppointment = $this->container
+            ->get(AppointmentRepositoryInterface::class)
+            ->findById($appointment->getId());
+        self::assertInstanceOf(Appointment::class, $persistedAppointment);
+        self::assertSame(
+            $existingStart->format(DateTimeImmutable::ATOM),
+            $persistedAppointment->getSlot()->startTime->format(DateTimeImmutable::ATOM)
         );
     }
 
@@ -84,6 +152,10 @@ class AppointmentApiTest extends TestCase
         $startTimes = array_column($slots, 'start_time');
 
         self::assertNotContains($this->slotStart->format(DateTimeImmutable::ATOM), $startTimes);
+        self::assertContains(
+            $this->slotStart->modify('+30 minutes')->format(DateTimeImmutable::ATOM),
+            $startTimes
+        );
     }
 
     public function testBookingRouteCreatesAppointmentForDistinctPractitionerAndPatientIds(): void
@@ -175,12 +247,16 @@ class AppointmentApiTest extends TestCase
     /**
      * @return array{practitioner_id: string, patient_id: string, start_time: string, duration_minutes: int}
      */
-    private function bookingPayload(string $practitionerId, string $patientId): array
+    private function bookingPayload(
+        string $practitionerId,
+        string $patientId,
+        ?DateTimeImmutable $slotStart = null
+    ): array
     {
         return [
             'practitioner_id' => $practitionerId,
             'patient_id' => $patientId,
-            'start_time' => $this->slotStart->format(DateTimeImmutable::ATOM),
+            'start_time' => ($slotStart ?? $this->slotStart)->format(DateTimeImmutable::ATOM),
             'duration_minutes' => 30,
         ];
     }
@@ -192,6 +268,13 @@ class AppointmentApiTest extends TestCase
             ->setTimezone(new DateTimeZone('UTC'))
             ->format('Ymd\THis\Z');
 
+        $cancelledStart = $this->slotStart->modify('+30 minutes')
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Ymd\THis\Z');
+        $cancelledEnd = $this->slotStart->modify('+60 minutes')
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Ymd\THis\Z');
+
         return implode("\r\n", [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
@@ -199,6 +282,12 @@ class AppointmentApiTest extends TestCase
             'UID:busy-slot',
             'DTSTART:' . $start,
             'DTEND:' . $end,
+            'END:VEVENT',
+            'BEGIN:VEVENT',
+            'UID:cancelled-slot',
+            'DTSTART:' . $cancelledStart,
+            'DTEND:' . $cancelledEnd,
+            'STATUS:CANCELLED',
             'END:VEVENT',
             'END:VCALENDAR',
             '',

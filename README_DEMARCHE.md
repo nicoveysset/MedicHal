@@ -33,27 +33,27 @@ Chaque praticien peut avoir une URL iCal personnelle (`ical_url`). `IcalCalendar
 - refuser la réservation d'un créneau occupé;
 - refuser le report d'un rendez-vous vers un créneau occupé.
 
-Quand le calendrier indique un conflit, le rendez-vous n'est pas enregistré. Les tests injectent un récupérateur de calendrier et utilisent un fichier `.ics` de test : ils ne dépendent donc pas d'un vrai calendrier ni d'une connexion réseau.
+Quand le calendrier indique un conflit, le rendez-vous n'est pas enregistré. Les tests d'intégration injectent un récupérateur de calendrier et construisent un flux `.ics` simulé : ils ne dépendent donc pas d'un vrai calendrier ni d'une connexion réseau.
 
 Décision de comportement retenue pour l'exercice : si le flux ne peut pas être récupéré ou vérifié, l'application journalise l'erreur et continue la réservation selon les règles internes habituelles. Ce comportement est explicitement testé.
+
+Les tests d'intégration des routes vérifient ces comportements sans dépendre d'un vrai calendrier ni d'une connexion réseau.
 
 Fichiers utiles :
 
 - [AppointmentService](./src/Application/Service/AppointmentService.php)
 - [IcalCalendarService](./src/Application/Service/IcalCalendarService.php)
 - [tests de caractérisation de la réservation](./tests/Unit/Characterization/AppointmentBookingCharacterizationTest.php)
-- [tests du service iCal](./tests/Unit/Characterization/IcalCalendarServiceTest.php)
-- [calendrier `.ics` de test](./tests/Unit/Characterization/fixtures/doctor-calendar.ics)
+- [tests d'intégration des routes de rendez-vous](./tests/Integration/AppointmentApiTest.php)
 
 ## 3. Tests de caractérisation
 
 Les tests de caractérisation servent à décrire le comportement observable existant, pour repérer une régression lorsqu'on modifie le code. Les tests de réservation utilisent des dates fixes et des dépôts simulés afin de vérifier notamment :
 
 - qu'une réservation valide est enregistrée avec le bon patient, le bon praticien et le bon créneau;
-- qu'un conflit de réservation ou un créneau non disponible n'entraîne pas d'enregistrement;
-- que les contrôles du calendrier iCal s'appliquent à la réservation, au report et aux créneaux proposés.
+- qu'un conflit de réservation ou un créneau non disponible n'entraîne pas d'enregistrement.
 
-Après le retrait du module documentaire, un test supplémentaire vérifie que les routes documentaires ne sont plus enregistrées, que les routes principales restent disponibles, et que la création **et la suppression** d'un patient complètent encore leur cascade de service sans service documentaire.
+Après le retrait du module documentaire, les tests vérifient que la création **et la suppression** d'un patient complètent encore leur cascade de service sans service documentaire.
 
 ## 4. Retrait du module documentaire
 
