@@ -180,7 +180,7 @@ class SlotCalculatorService
         }
 
         // 4. Ne doit pas chevaucher de rendez-vous existant
-        return !$this-> ($requestedSlot, $existingAppointments);
+        return !$this->isSlotOccupied($requestedSlot, $existingAppointments);
 
         // 5. le medecin ne peut pas avoir de rdv en meme temps que ical perso
         //TODO
