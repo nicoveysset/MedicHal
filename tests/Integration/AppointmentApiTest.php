@@ -76,6 +76,28 @@ class AppointmentApiTest extends TestCase
         );
     }
 
+    public function testBookingRouteRejectsSlotOccupiedByRecurringCalendarEvent(): void
+    {
+        $this->calendarFeed = $this->calendarWithWeeklyRecurrence(
+            $this->slotStart->modify('-7 days')
+        );
+        $practitioner = $this->createPractitioner('https://calendar.example.test/doctor.ics');
+        $patient = $this->createPatient();
+
+        $response = $this->router->dispatch(new Request(
+            'POST',
+            '/api/appointments',
+            [],
+            $this->bookingPayload($practitioner->getId(), $patient->getId())
+        ));
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertCount(
+            0,
+            $this->container->get(AppointmentRepositoryInterface::class)->findByPractitioner($practitioner->getId())
+        );
+    }
+
     public function testBookingRouteContinuesWhenCalendarCannotBeFetched(): void
     {
         $this->calendarUnavailable = true;
@@ -288,6 +310,27 @@ class AppointmentApiTest extends TestCase
             'DTSTART:' . $cancelledStart,
             'DTEND:' . $cancelledEnd,
             'STATUS:CANCELLED',
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ]);
+    }
+
+    private function calendarWithWeeklyRecurrence(DateTimeImmutable $firstOccurrence): string
+    {
+        $start = $firstOccurrence->setTimezone(new DateTimeZone('UTC'))->format('Ymd\THis\Z');
+        $end = $firstOccurrence->modify('+30 minutes')
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Ymd\THis\Z');
+
+        return implode("\r\n", [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'BEGIN:VEVENT',
+            'UID:weekly-event',
+            'DTSTART:' . $start,
+            'DTEND:' . $end,
+            'RRULE:FREQ=WEEKLY;COUNT=4',
             'END:VEVENT',
             'END:VCALENDAR',
             '',

@@ -10,6 +10,10 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
+use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\InvalidDataException;
+use Sabre\VObject\ParseException;
+use Sabre\VObject\Reader;
 use UnexpectedValueException;
 
 class IcalCalendarService
@@ -38,7 +42,7 @@ class IcalCalendarService
             }
 
             return $this->parseBusySlots($calendar, $range);
-        } catch (RuntimeException | \InvalidArgumentException $exception) {
+        } catch (RuntimeException | \InvalidArgumentException | InvalidDataException | ParseException $exception) {
             error_log(sprintf(
                 'Unable to verify iCal calendar for practitioner %s: %s',
                 $practitioner->getId(),
@@ -63,6 +67,19 @@ class IcalCalendarService
         ) {
             throw new UnexpectedValueException('The response is not a valid iCalendar feed.');
         }
+
+        $parsedCalendar = Reader::read($unfoldedCalendar);
+        if (!$parsedCalendar instanceof VCalendar) {
+            throw new UnexpectedValueException('The response is not a valid iCalendar feed.');
+        }
+
+        $unfoldedCalendar = $parsedCalendar
+            ->expand(
+                $range->startTime,
+                $range->endTime,
+                new DateTimeZone(date_default_timezone_get())
+            )
+            ->serialize();
 
         $busySlots = [];
         $event = null;

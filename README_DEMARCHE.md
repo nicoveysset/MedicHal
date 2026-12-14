@@ -33,6 +33,8 @@ Chaque praticien peut avoir une URL iCal personnelle (`ical_url`). `IcalCalendar
 - refuser la réservation d'un créneau occupé;
 - refuser le report d'un rendez-vous vers un créneau occupé.
 
+Les événements récurrents sont développés sur la période vérifiée avec `sabre/vobject`, notamment les règles quotidiennes, hebdomadaires, mensuelles et annuelles courantes. La bibliothèque ne prenant pas en charge toutes les variantes de récurrence iCalendar, la conformité complète à la RFC 5545 n'est pas garantie.
+
 Quand le calendrier indique un conflit, le rendez-vous n'est pas enregistré. Les tests d'intégration injectent un récupérateur de calendrier et construisent un flux `.ics` simulé : ils ne dépendent donc pas d'un vrai calendrier ni d'une connexion réseau.
 
 Décision de comportement retenue pour l'exercice : si le flux ne peut pas être récupéré ou vérifié, l'application journalise l'erreur et continue la réservation selon les règles internes habituelles. Ce comportement est explicitement testé.
