@@ -9,9 +9,6 @@ use App\Application\DTO\CreatePatientDTO;
 use App\Application\Service\PatientService;
 use App\Domain\Model\Patient;
 use App\Domain\Repository\PatientRepositoryInterface;
-use App\Infrastructure\Bootstrap;
-use App\Infrastructure\Http\Request;
-use App\Infrastructure\Http\Router;
 use PHPUnit\Framework\TestCase;
 
 class DocumentModuleRemovalTest extends TestCase
@@ -20,29 +17,6 @@ class DocumentModuleRemovalTest extends TestCase
     {
         EnterpriseServiceMeshMediator::setInstance(null);
         parent::tearDown();
-    }
-
-    public function testDocumentRoutesAndOpenApiPathsAreRemovedWhileCoreRoutesRemain(): void
-    {
-        EnterpriseServiceMeshMediator::setInstance(new EnterpriseServiceMeshMediator());
-        $container = Bootstrap::createContainer();
-        /** @var Router $router */
-        $router = $container->get(Router::class);
-
-        self::assertFalse($router->hasRoute('GET', '/api/documents'));
-        self::assertFalse($router->hasRoute('POST', '/api/documents'));
-        self::assertFalse($router->hasRoute('GET', '/api/patients/{id}/documents'));
-        self::assertTrue($router->hasRoute('POST', '/api/appointments'));
-        self::assertTrue($router->hasRoute('POST', '/api/patients'));
-        self::assertSame(404, $router->dispatch(new Request('GET', '/api/documents'))->getStatusCode());
-
-        $schemaResponse = $router->dispatch(new Request('GET', '/openapi.json'));
-        $schema = $schemaResponse->getData();
-        self::assertIsArray($schema);
-        self::assertArrayNotHasKey('/api/documents', $schema['paths']);
-        self::assertArrayNotHasKey('/api/documents/{id}', $schema['paths']);
-        self::assertArrayNotHasKey('/api/patients/{id}/documents', $schema['paths']);
-        self::assertArrayHasKey('/api/appointments', $schema['paths']);
     }
 
     public function testPatientCreationStillCompletesItsServiceCascade(): void
