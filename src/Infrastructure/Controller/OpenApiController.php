@@ -81,6 +81,7 @@ class OpenApiController extends BaseController
                                             'zip_code' => ['type' => 'string', 'example' => '75001'],
                                             'consultation_fee' => ['type' => 'number', 'example' => 26.5],
                                             'slot_duration_minutes' => ['type' => 'integer', 'example' => 30],
+                                            'ical_url' => ['type' => 'string', 'format' => 'uri', 'description' => 'URL privée du calendrier iCal du praticien'],
                                         ],
                                     ],
                                 ],
@@ -106,6 +107,19 @@ class OpenApiController extends BaseController
                         'summary' => 'Mettre à jour un praticien',
                         'tags' => ['Praticiens'],
                         'parameters' => [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'string']]],
+                        'requestBody' => [
+                            'required' => true,
+                            'content' => [
+                                'application/json' => [
+                                    'schema' => [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'ical_url' => ['type' => 'string', 'format' => 'uri', 'description' => 'URL privée du calendrier iCal; chaîne vide pour la désactiver'],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
                         'responses' => [
                             '200' => ['description' => 'Praticien mis à jour'],
                         ],

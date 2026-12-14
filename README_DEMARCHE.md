@@ -91,7 +91,3 @@ composer check-platform-reqs
 La suite de tests est la vérification principale de non-régression. Les tests iCal simulent le flux : ils prouvent le comportement de l'application face à un calendrier fourni, mais ne remplacent pas un test avec l'URL privée réelle d'un praticien.
 
 Dernière exécution complète vérifiée : **15 tests, 85 assertions, tous réussis**.
-
-## Résumé oral possible
-
-> J'ai d'abord suivi le parcours de réservation et ses dépendances, car le projet est ancien et plusieurs services communiquent via un médiateur. J'ai ajouté la vérification iCal en conservant les règles de réservation existantes, puis j'ai couvert les cas de conflit et d'indisponibilité du flux par des tests avec un fichier `.ics` local. Enfin, j'ai retiré le module documentaire inutilisé, y compris ses routes et ses dépendances cachées, et j'ai vérifié que les parcours patients et rendez-vous fonctionnent toujours avec la suite de tests.

@@ -218,7 +218,8 @@ class Practitioner implements JsonSerializable
         ?float $consultationFee = null,
         ?int $slotDurationMinutes = null,
         ?string $bio = null,
-        ?string $rppsNumber = null
+        ?string $rppsNumber = null,
+        ?string $icalUrl = null
     ): void {
         if ($firstName !== null) $this->firstName = $firstName;
         if ($lastName !== null) $this->lastName = $lastName;
@@ -232,6 +233,7 @@ class Practitioner implements JsonSerializable
         if ($slotDurationMinutes !== null) $this->slotDurationMinutes = $slotDurationMinutes;
         if ($bio !== null) $this->bio = $bio;
         if ($rppsNumber !== null) $this->rppsNumber = $rppsNumber;
+        if ($icalUrl !== null) $this->icalUrl = $icalUrl !== '' ? $icalUrl : null;
 
         $this->updatedAt = new DateTimeImmutable();
     }

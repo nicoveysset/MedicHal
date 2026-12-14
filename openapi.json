@@ -142,6 +142,11 @@
                                     "slot_duration_minutes": {
                                         "type": "integer",
                                         "example": 30
+                                    },
+                                    "ical_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "URL privée du calendrier iCal du praticien"
                                     }
                                 }
                             }
@@ -188,6 +193,23 @@
                 "tags": [
                     "Praticiens"
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "ical_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "URL privée du calendrier iCal; chaîne vide pour la désactiver"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
                     {
                         "name": "id",

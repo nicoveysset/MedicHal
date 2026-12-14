@@ -33,7 +33,8 @@ readonly class UpdatePractitionerDTO
         public ?float $consultationFee = null,
         public ?int $slotDurationMinutes = null,
         public ?string $bio = null,
-        public ?string $rppsNumber = null
+        public ?string $rppsNumber = null,
+        public ?string $icalUrl = null
     ) {
     }
 
@@ -65,6 +66,14 @@ readonly class UpdatePractitionerDTO
             $errors['slot_duration_minutes'][] = 'La durée de consultation doit être comprise entre 5 et 240 minutes.';
         }
 
+        $icalUrl = array_key_exists('ical_url', $data) ? trim((string) $data['ical_url']) : null;
+        if ($icalUrl !== null && $icalUrl !== ''
+            && (!filter_var($icalUrl, FILTER_VALIDATE_URL)
+                || !in_array(strtolower((string) parse_url($icalUrl, PHP_URL_SCHEME)), ['http', 'https'], true))
+        ) {
+            $errors['ical_url'][] = 'L’URL du calendrier doit être une URL HTTP ou HTTPS valide.';
+        }
+
         if (!empty($errors)) {
             throw new ValidationException($errors, 'Les modifications du praticien sont invalides.');
         }
@@ -82,7 +91,8 @@ readonly class UpdatePractitionerDTO
             $fee,
             $duration,
             isset($data['bio']) ? trim((string) $data['bio']) : null,
-            isset($data['rpps_number']) ? trim((string) $data['rpps_number']) : null
+            isset($data['rpps_number']) ? trim((string) $data['rpps_number']) : null,
+            $icalUrl
         );
     }
 }

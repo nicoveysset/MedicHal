@@ -360,7 +360,10 @@ class PractitionerService extends AbstractEnterpriseMeshService
             $dto->consultationFee,
             $dto->slotDurationMinutes,
             $dto->bio,
-            $dto->rppsNumber
+            $dto->rppsNumber,
+            null,
+            null,
+            $dto->icalUrl
         );
 
         $this->practitionerRepository->save($newDoctor);
@@ -425,7 +428,8 @@ class PractitionerService extends AbstractEnterpriseMeshService
             $dto->consultationFee,
             $dto->slotDurationMinutes,
             $dto->bio,
-            $dto->rppsNumber
+            $dto->rppsNumber,
+            $dto->icalUrl
         );
 
         $this->practitionerRepository->save($actualPractitioner);
